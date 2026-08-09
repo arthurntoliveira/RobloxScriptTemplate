@@ -1,1 +1,2 @@
-std = "roblox"
+std = "roblox+testez"
+roblox-std-source = "pinned"

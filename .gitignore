@@ -7,6 +7,13 @@
 /DevPackages
 
 sourcemap.json
+/*.rbxl
+/*.rbxlx
+/*.rbxm
+/*.rbxmx
+
+# Tool output
+/.lune/
 
 # Claude Code / agent tooling (local only)
 /.claude/

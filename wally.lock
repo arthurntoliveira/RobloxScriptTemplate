@@ -3,18 +3,13 @@
 registry = "test"
 
 [[package]]
-name = "dsmn-studios/project-name"
+name = "dsmn-studios/roblox-game-template"
 version = "0.1.0"
-dependencies = [["Fusion", "elttob/fusion@0.3.0"], ["Promise", "evaera/promise@4.0.0"], ["Signal", "sleitnick/signal@2.0.3"], ["Trove", "sleitnick/trove@1.8.0"], ["ProfileService", "ruizukun-dev/profileservice@1.0.5"], ["TestEZ", "roblox/testez@0.4.1"]]
+dependencies = [["Signal", "sleitnick/signal@2.0.3"], ["ProfileStore", "lm-loleris/profilestore@1.0.3"], ["TestEZ", "roblox/testez@0.4.1"]]
 
 [[package]]
-name = "elttob/fusion"
-version = "0.3.0"
-dependencies = []
-
-[[package]]
-name = "evaera/promise"
-version = "4.0.0"
+name = "lm-loleris/profilestore"
+version = "1.0.3"
 dependencies = []
 
 [[package]]
@@ -23,16 +18,6 @@ version = "0.4.1"
 dependencies = []
 
 [[package]]
-name = "ruizukun-dev/profileservice"
-version = "1.0.5"
-dependencies = []
-
-[[package]]
 name = "sleitnick/signal"
 version = "2.0.3"
-dependencies = []
-
-[[package]]
-name = "sleitnick/trove"
-version = "1.8.0"
 dependencies = []

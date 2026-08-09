@@ -1,0 +1,40 @@
+{
+  "name": "RobloxGameTemplateTests",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Packages": {
+        "$path": "Packages"
+      },
+      "Shared": {
+        "$path": "src/Shared"
+      }
+    },
+    "ServerScriptService": {
+      "DevPackages": {
+        "$path": "DevPackages"
+      },
+      "ServerPackages": {
+        "$path": "ServerPackages"
+      },
+      "Server": {
+        "$className": "Folder",
+        "Data": {
+          "$path": "src/Server/Data"
+        },
+        "Network": {
+          "$path": "src/Server/Network"
+        },
+        "Services": {
+          "$path": "src/Server/Services"
+        }
+      },
+      "Tests": {
+        "$path": "src/Tests"
+      },
+      "TestRunner": {
+        "$path": "tests/TestRunner.server.luau"
+      }
+    }
+  }
+}

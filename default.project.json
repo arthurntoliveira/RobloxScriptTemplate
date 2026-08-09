@@ -1,13 +1,10 @@
 {
-  "name": "ProjectName(IN PASCAL CASE PATTER)",
+  "name": "RobloxGameTemplate",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
       "Packages": {
         "$path": "Packages"
-      },
-      "DevPackages": {
-        "$path": "DevPackages"
       },
       "Shared": {
         "$path": "src/Shared"

@@ -6,20 +6,62 @@ on:
       - main
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  lint-and-format:
+  validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Setup Rokit
         uses: CompeyDev/setup-rokit@v0.1.2
-        
-      - name: Install Toolchain
+
+      - name: Install toolchain
         run: rokit install
-        
-      - name: Check Formatting (StyLua)
-        run: stylua --check src/
-        
-      - name: Lint Code (Selene)
-        run: selene src/
+
+      - name: Install packages
+        run: wally install
+
+      - name: Verify lockfile is current
+        run: git diff --exit-code -- wally.lock
+
+      - name: Check formatting
+        run: stylua --check src tests
+
+      - name: Lint
+        run: selene src tests
+
+      - name: Generate sourcemap
+        run: rojo sourcemap default.project.json -o sourcemap.json
+
+      - name: Generate package types
+        run: wally-package-types --sourcemap sourcemap.json Packages/
+
+      - name: Type-check production code
+        run: >-
+          find src -type f -name '*.luau' ! -path 'src/Tests/*' -print0 |
+          xargs -0 luau-lsp analyze
+          --platform roblox
+          --definitions=types/roblox.d.luau
+          --sourcemap=sourcemap.json
+
+      - name: Build production place
+        run: rojo build default.project.json -o production.rbxl
+
+      - name: Build test place
+        run: rojo build test.project.json -o tests.rbxl
+
+      - name: Upload test place
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-place
+          path: tests.rbxl
+          if-no-files-found: ignore
+          retention-days: 3
