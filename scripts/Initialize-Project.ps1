@@ -46,11 +46,11 @@ function Replace-Required {
         [string]$Description
     )
 
-    $updated = [regex]::Replace($Content, $Pattern, $Replacement, 1)
-    if ($updated -eq $Content) {
+    if (-not [regex]::IsMatch($Content, $Pattern)) {
         throw "Não foi possível atualizar $Description. O formato do template pode ter mudado."
     }
-    return $updated
+
+    return [regex]::Replace($Content, $Pattern, $Replacement, 1)
 }
 
 $defaultProject = Read-ProjectFile 'default.project.json'
@@ -65,7 +65,8 @@ $gameConfig = Read-ProjectFile 'src/Shared/Config/GameConfig.luau'
 $gameConfig = Replace-Required $gameConfig 'ProjectName = "[^"]+"' "ProjectName = `"$ProjectName`"" 'GameConfig.ProjectName'
 $gameConfig = Replace-Required $gameConfig '(?m)^\t\tName = "[^"]+"' "`t`tName = `"$DataStoreName`"" 'GameConfig.DataStore.Name'
 $placeIdList = ($ProductionPlaceIds | ForEach-Object { $_.ToString() }) -join ', '
-$gameConfig = Replace-Required $gameConfig 'ProductionPlaceIds = \{[^\r\n]*\} :: \{ number \},' "ProductionPlaceIds = { $placeIdList } :: { number }," 'ProductionPlaceIds'
+$formattedPlaceIds = if ($placeIdList.Length -eq 0) { '{}' } else { "{ $placeIdList }" }
+$gameConfig = Replace-Required $gameConfig 'ProductionPlaceIds = \{[^\r\n]*\} :: \{ number \},' "ProductionPlaceIds = $formattedPlaceIds :: { number }," 'ProductionPlaceIds'
 Write-ProjectFile 'src/Shared/Config/GameConfig.luau' $gameConfig
 
 $wallyManifest = Read-ProjectFile 'wally.toml'
