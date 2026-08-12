@@ -4,7 +4,9 @@ on:
   push:
     branches:
       - main
+      - dev
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -41,9 +43,6 @@ jobs:
       - name: Verify lockfile is current
         run: git diff --exit-code -- wally.lock
 
-      - name: Check formatting
-        run: stylua --check src tests
-
       - name: Enforce strict Luau
         shell: bash
         run: |
@@ -59,23 +58,21 @@ jobs:
       - name: Check PowerShell scripts
         shell: pwsh
         run: |
-          $failed = $false
-          Get-ChildItem scripts -Filter *.ps1 | ForEach-Object {
-            $tokens = $null
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile(
+          $errors = @()
+          Get-ChildItem scripts -Filter '*.ps1' -File | ForEach-Object {
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
               $_.FullName,
-              [ref]$tokens,
+              [ref]$null,
               [ref]$errors
-            ) | Out-Null
-            foreach ($parseError in $errors) {
-              Write-Error "$($_.Name): $($parseError.Message)"
-              $failed = $true
-            }
+            )
           }
-          if ($failed) {
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
             exit 1
           }
+
+      - name: Check formatting
+        run: stylua --check src tests
 
       - name: Lint
         run: selene src tests
