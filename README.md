@@ -37,13 +37,13 @@ No Studio, conecte o plugin do Rojo ao endereço exibido por `rojo serve`.
 Execute uma vez o inicializador, usando PascalCase para o projeto e o identificador Wally em minúsculas:
 
 ```powershell
-.\scripts\Initialize-Project.ps1 `
+.\scripts\InitializeProject.ps1 `
   -ProjectName "DungeonHeroes" `
   -PackageName "dsmn-studios/dungeon-heroes" `
   -ProductionPlaceIds 1234567890, 9876543210
 ```
 
-O script atualiza os dois projetos Rojo, `GameConfig`, `wally.toml` e o pacote raiz do lockfile. Depois:
+O script valida todas as substituições antes de gravar os dois projetos Rojo, `GameConfig`, `wally.toml` e o pacote raiz do lockfile, evitando uma inicialização parcial quando o formato do template mudar. Depois:
 
 1. Defina os dados persistentes e migrações em `src/Server/Data/DataSchema.luau`.
 2. Substitua os remotes de exemplo em `src/Shared/Network/Definitions.luau`.
@@ -137,6 +137,14 @@ O callback recebe um rascunho isolado e não pode fazer yield. O serviço valida
 
 ## Verificações locais
 
+No Windows, depois de inicializar um projeto derivado do template, execute toda a suíte TestEZ no motor real do Roblox com:
+
+```powershell
+.\scripts\RunTests.ps1
+```
+
+O comando instala as dependências bloqueadas, confirma que `wally.lock` permaneceu estável, gera uma place temporária por meio de `test.project.json`, executa os testes em uma instância isolada do Roblox Studio e remove os artefatos ao terminar. Ele não altera a place que estiver aberta. O timeout padrão é de 120 segundos; use `-TimeoutSeconds` para ajustá-lo ou `-SkipDependencyInstall` quando as dependências locais já estiverem atualizadas.
+
 ```bash
 stylua --check src tests
 selene src tests
@@ -149,7 +157,7 @@ rojo build default.project.json -o build.rbxl
 rojo build test.project.json -o test.rbxl
 ```
 
-Para executar os testes comportamentais, faça `rojo serve test.project.json`, conecte uma cópia vazia do Studio e inicie um servidor de teste. Esse projeto disponibiliza os módulos, mas não executa os entrypoints de produção. O `TestRunner` reportará o resultado no Output e encerrará com erro se alguma especificação falhar.
+O runner depende de `scripts/RunTests.ps1`, `tests/RunTests.cli.luau`, `test.project.json` e da dependência de desenvolvimento TestEZ em `wally.toml`; todos já fazem parte do template e serão replicados em novos jogos. Como alternativa manual, faça `rojo serve test.project.json`, conecte uma cópia vazia do Studio e inicie um servidor de teste. Esse projeto disponibiliza os módulos sem executar os entrypoints de produção, e o `TestRunner` reporta o resultado no Output.
 
 Arquivos gerados (`Packages`, builds e sourcemap) não devem ser commitados.
 

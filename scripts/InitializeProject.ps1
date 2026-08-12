@@ -47,7 +47,7 @@ function Replace-Required {
     )
 
     if (-not [regex]::IsMatch($Content, $Pattern)) {
-        throw "Não foi possível atualizar $Description. O formato do template pode ter mudado."
+        throw "Could not update $Description. The template format may have changed."
     }
 
     return [regex]::Replace($Content, $Pattern, $Replacement, 1)
@@ -55,11 +55,9 @@ function Replace-Required {
 
 $defaultProject = Read-ProjectFile 'default.project.json'
 $defaultProject = Replace-Required $defaultProject '(?m)^  "name": "[^"]+",' "  `"name`": `"$ProjectName`"," 'default.project.json'
-Write-ProjectFile 'default.project.json' $defaultProject
 
 $testProject = Read-ProjectFile 'test.project.json'
 $testProject = Replace-Required $testProject '(?m)^  "name": "[^"]+",' "  `"name`": `"${ProjectName}Tests`"," 'test.project.json'
-Write-ProjectFile 'test.project.json' $testProject
 
 $gameConfig = Read-ProjectFile 'src/Shared/Config/GameConfig.luau'
 $gameConfig = Replace-Required $gameConfig 'ProjectName = "[^"]+"' "ProjectName = `"$ProjectName`"" 'GameConfig.ProjectName'
@@ -67,16 +65,19 @@ $gameConfig = Replace-Required $gameConfig '(?m)^\t\tName = "[^"]+"' "`t`tName =
 $placeIdList = ($ProductionPlaceIds | ForEach-Object { $_.ToString() }) -join ', '
 $formattedPlaceIds = if ($placeIdList.Length -eq 0) { '{}' } else { "{ $placeIdList }" }
 $gameConfig = Replace-Required $gameConfig 'ProductionPlaceIds = \{[^\r\n]*\} :: \{ number \},' "ProductionPlaceIds = $formattedPlaceIds :: { number }," 'ProductionPlaceIds'
-Write-ProjectFile 'src/Shared/Config/GameConfig.luau' $gameConfig
 
 $wallyManifest = Read-ProjectFile 'wally.toml'
 $wallyManifest = Replace-Required $wallyManifest '(?m)^name = "[^"]+"$' "name = `"$PackageName`"" 'wally.toml package name'
-Write-ProjectFile 'wally.toml' $wallyManifest
 
 $wallyLock = Read-ProjectFile 'wally.lock'
 $wallyLock = Replace-Required $wallyLock '(?ms)(\[\[package\]\]\r?\nname = ")[^"]+("\r?\nversion = "0\.1\.0")' "`${1}$PackageName`${2}" 'wally.lock root package name'
+
+Write-ProjectFile 'default.project.json' $defaultProject
+Write-ProjectFile 'test.project.json' $testProject
+Write-ProjectFile 'src/Shared/Config/GameConfig.luau' $gameConfig
+Write-ProjectFile 'wally.toml' $wallyManifest
 Write-ProjectFile 'wally.lock' $wallyLock
 
-Write-Host "Projeto inicializado como $ProjectName."
-Write-Host 'Revise GameConfig, DataSchema e Definitions antes de começar o gameplay.'
-Write-Host 'Execute: rokit install; wally install; rojo build default.project.json -o build.rbxl'
+Write-Host "Project initialized as $ProjectName."
+Write-Host 'Review GameConfig, DataSchema, and Definitions before implementing gameplay.'
+Write-Host 'Run: rokit install; wally install; rojo build default.project.json -o build.rbxl'

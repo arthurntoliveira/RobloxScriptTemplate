@@ -1,25 +1,25 @@
-# Architecture decisions
+# Decisões de arquitetura
 
-## Server authority
+## Autoridade do servidor
 
-The client communicates intent. The server validates payload shape in the shared network definition, applies rate limits in `NetworkService`, validates game-specific permission and context in a service, and calculates the authoritative result.
+O cliente comunica intenções. O servidor valida o formato do payload na definição compartilhada de rede, aplica limites de frequência no `NetworkService`, valida permissão e contexto específicos do jogo em um serviço e calcula o resultado autoritativo.
 
-## Lifecycle
+## Ciclo de vida
 
-Entrypoints explicitly list lifecycle modules. The bootstrap sorts by `Order` and then `Name`, runs every `Init` before any `Start`, and destroys initialized modules in reverse order. This provides deterministic startup without imposing a service framework.
+Os entrypoints listam explicitamente os módulos com ciclo de vida. O bootstrap ordena por `Order` e depois por `Name`, executa todos os `Init` antes de qualquer `Start` e destrói os módulos inicializados na ordem inversa. Isso garante uma inicialização determinística sem impor um framework de serviços.
 
-`Init` is reserved for synchronous setup. `Start` connects events and launches asynchronous work. `Destroy` must be idempotent.
+`Init` é reservado para configuração síncrona. `Start` conecta eventos e inicia trabalhos assíncronos. `Destroy` deve ser idempotente.
 
-## Persistence
+## Persistência
 
-Only `DataService` owns ProfileStore sessions. Reads return snapshots and mutations operate on isolated drafts that are committed only after validation. The persisted table contains a schema version. Every version increment requires a sequential migration and updated validation.
+Somente o `DataService` controla as sessões do ProfileStore. Leituras retornam snapshots, e mutações operam sobre rascunhos isolados que só são confirmados depois da validação. A tabela persistida possui uma versão de schema. Todo incremento de versão exige uma migração sequencial e a atualização da validação.
 
-Studio uses `ProfileStore.Mock` by default so local testing cannot overwrite production data accidentally. Outside Studio, configured production PlaceIds use the `Production` store and every unlisted place uses an isolated `Development` store. Store names remain stable while the schema version evolves inside the profile.
+O Studio usa `ProfileStore.Mock` por padrão, impedindo que testes locais sobrescrevam dados de produção acidentalmente. Fora do Studio, PlaceIds configurados para produção usam o store `Production`; todos os demais usam um store `Development` isolado. Os nomes dos stores permanecem estáveis enquanto a versão evolui dentro do perfil.
 
 ## Builds
 
-`default.project.json` is the production graph and excludes development packages and tests. `test.project.json` maps the server modules without the production entrypoints, then adds TestEZ, specifications, and a runner. Generated places and installed Wally packages are disposable outputs.
+`default.project.json` representa o grafo de produção e exclui dependências e testes de desenvolvimento. `test.project.json` mapeia os módulos de servidor sem os entrypoints de produção e adiciona TestEZ, especificações e runners. Places geradas e pacotes Wally instalados são artefatos descartáveis.
 
-## Template boundaries
+## Limites do template
 
-The template intentionally does not choose gameplay architecture, state replication, analytics, monetization, matchmaking, or UI design. Those choices depend on the game. Cross-project infrastructure belongs here only when it establishes a safety or quality invariant.
+O template deliberadamente não escolhe arquitetura de gameplay, replicação de estado, analytics, monetização, matchmaking ou design de UI. Essas decisões dependem de cada jogo. Uma infraestrutura compartilhada entre projetos só deve entrar no template quando estabelecer uma garantia de segurança ou qualidade.

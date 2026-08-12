@@ -12,3 +12,4 @@
 - Do not map `DevPackages` into production builds.
 - Before handing off changes, run StyLua, Selene, Wally install plus a clean lockfile check, sourcemap generation, and both Rojo builds.
 - Preserve this repository as a template: examples should be small, removable, and documented.
+- Write code, comments, logs, errors, and player-facing content in English. Reserve Portuguese for developer documentation.

@@ -44,6 +44,39 @@ jobs:
       - name: Check formatting
         run: stylua --check src tests
 
+      - name: Enforce strict Luau
+        shell: bash
+        run: |
+          missing=0
+          while IFS= read -r -d '' file; do
+            if [ "$(head -n 1 "$file")" != "--!strict" ]; then
+              echo "Missing --!strict: $file"
+              missing=1
+            fi
+          done < <(find src tests -type f -name '*.luau' -print0)
+          exit "$missing"
+
+      - name: Check PowerShell scripts
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem scripts -Filter *.ps1 | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $_.FullName,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            foreach ($parseError in $errors) {
+              Write-Error "$($_.Name): $($parseError.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) {
+            exit 1
+          }
+
       - name: Lint
         run: selene src tests
 

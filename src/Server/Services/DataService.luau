@@ -62,7 +62,7 @@ local function loadPlayer(player: Player)
 	})
 
 	if profile == nil then
-		kickIfPresent(player, "Não foi possível carregar seus dados. Tente novamente.")
+		kickIfPresent(player, "Your data could not be loaded. Please try again.")
 		return
 	end
 
@@ -77,7 +77,7 @@ local function loadPlayer(player: Player)
 	if not migrated or not valid then
 		log:Warn(`Rejected data for user {player.UserId}`, migrationError or validationError)
 		profile:EndSession()
-		kickIfPresent(player, "Seus dados não puderam ser validados. Tente novamente.")
+		kickIfPresent(player, "Your data could not be validated. Please try again.")
 		return
 	end
 
@@ -92,7 +92,7 @@ local function loadPlayer(player: Player)
 			profiles[player] = nil
 			DataService.Released:Fire(player)
 		end
-		kickIfPresent(player, "Sua sessão de dados foi encerrada. Entre novamente.")
+		kickIfPresent(player, "Your data session ended. Please rejoin.")
 	end)
 	DataService.Loaded:Fire(player, DataSchema.Clone(profile.Data))
 end
