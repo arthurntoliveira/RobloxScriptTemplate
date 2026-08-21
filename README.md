@@ -12,6 +12,7 @@ Template enxuto e reutilizável para experiências Roblox com arquitetura client
 - Bootstrap determinístico com ciclo de vida `Init`, `Start` e `Destroy`.
 - Networking baseado em `RemoteEvent`, com direção, validação e rate limiting definidos em um único lugar.
 - Persistência server-side com o ProfileStore oficial e DataStore mockado no Studio por padrão.
+- React Lua e ReactRoblox para interfaces declarativas no cliente.
 - Dependências mínimas: somente Signal, ProfileStore e TestEZ, todos utilizados pela base.
 - Schema de dados versionado, validação e ponto explícito para migrações.
 - Projetos Rojo separados para produção e testes.
@@ -58,6 +59,7 @@ O DataStore real nunca é usado no Studio com a configuração padrão. Fora do 
 src/
 ├── Client/
 │   ├── Controllers/       # input, câmera, UI e apresentação
+│   ├── UI/                # componentes React e telas do cliente
 │   └── ClientMain.client.luau
 ├── Server/
 │   ├── Data/              # schema, migrações e persistência
@@ -97,6 +99,12 @@ return ExampleService
 ```
 
 `Order` menor inicializa primeiro. Nomes duplicados e falhas no ciclo de vida interrompem o bootstrap com traceback; módulos já iniciados são destruídos em ordem inversa.
+
+## Interface do cliente
+
+`UIController` cria um único `ScreenGui` e monta uma raiz React vazia. Mantenha componentes e estado de apresentação no cliente, enquanto o servidor permanece a fonte de verdade para dados e ações do jogo.
+
+Para uma tela nova, componha-a sob `src/Client/UI` e a renderize a partir da raiz React. O controller desmonta a raiz e destrói o `ScreenGui` no ciclo de vida `Destroy`.
 
 ## Networking seguro
 

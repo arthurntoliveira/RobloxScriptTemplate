@@ -6,6 +6,8 @@ realm = "shared"
 
 [dependencies]
 Signal = "sleitnick/signal@2.0.1"
+React = "jsdotlua/react@17.2.1"
+ReactRoblox = "jsdotlua/react-roblox@17.2.1"
 
 [server-dependencies]
 ProfileStore = "lm-loleris/profilestore@1.0.3"
