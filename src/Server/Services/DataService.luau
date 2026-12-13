@@ -126,11 +126,13 @@ local function loadPlayer(player: Player)
 
 	profiles[player] = profile
 	profile.OnSessionEnd:Connect(function()
+		-- removePlayer clears the entry first, so a match here means the session was
+		-- ended elsewhere (for example the player joined another server).
 		if profiles[player] == profile then
 			profiles[player] = nil
 			DataService.Released:Fire(player)
+			kickIfPresent(player, "Your data session ended. Please rejoin.")
 		end
-		kickIfPresent(player, "Your data session ended. Please rejoin.")
 	end)
 	DataService.Loaded:Fire(player, sharedSnapshot(profile))
 end
