@@ -1,5 +1,7 @@
 --!strict
 
+-- Removable example: measures one round trip with PingService on startup.
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetworkClient = require(ReplicatedStorage.Shared.Network.Client)
@@ -7,7 +9,7 @@ local Definitions = require(ReplicatedStorage.Shared.Network.Definitions)
 local Logger = require(ReplicatedStorage.Shared.Runtime.Logger)
 
 local log = Logger.new("PingController")
-local pongConnection: RBXScriptConnection? = nil
+local pongConnection: NetworkClient.Connection? = nil
 
 local PingController = {
 	Name = "PingController",

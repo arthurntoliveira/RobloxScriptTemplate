@@ -1,29 +1,52 @@
 --!strict
 
+-- Persisted player data: type, defaults, migrations, and validation.
+-- Lives in Shared so the client gets the same types for the replicated snapshot.
+-- Everything in PlayerData is replicated to its owner: never store secrets here.
+--
+-- To add a field:
+--   1. Add it to PlayerData, Template, and validateData.
+--   2. Bump CURRENT_VERSION and add a migration that fills it for older profiles.
+
+local GameConfig = require(script.Parent.Parent.Config.GameConfig)
+local Schema = require(script.Parent.Parent.Validation.Schema)
+
 export type PlayerData = {
 	SchemaVersion: number,
 	Coins: number,
 	Inventory: { string },
+	-- Developer product receipts already granted. Managed by DataService only.
+	PurchaseIds: { string },
 }
 
 local CURRENT_VERSION = 1
+local MAX_INVENTORY_ITEMS = 1_000
+local MAX_ITEM_ID_LENGTH = 64
+local MAX_PURCHASE_ID_LENGTH = 128
 
 local Template: PlayerData = {
 	SchemaVersion = CURRENT_VERSION,
 	Coins = 0,
 	Inventory = {},
+	PurchaseIds = {},
 }
 
-local ALLOWED_KEYS = table.freeze({
-	SchemaVersion = true,
-	Coins = true,
-	Inventory = true,
+local validateData = Schema.object({
+	SchemaVersion = Schema.literal(CURRENT_VERSION),
+	Coins = Schema.integer(0),
+	Inventory = Schema.array(Schema.string(MAX_ITEM_ID_LENGTH, { MinLength = 1 }), MAX_INVENTORY_ITEMS),
+	PurchaseIds = Schema.array(
+		Schema.string(MAX_PURCHASE_ID_LENGTH, { MinLength = 1 }),
+		GameConfig.DataStore.PurchaseHistorySize
+	),
 })
 
+-- migrations[n] upgrades data from version n - 1 to version n, in place.
 local migrations: { [number]: (data: any) -> () } = {
 	[1] = function(data: any)
 		data.Coins = if type(data.Coins) == "number" then data.Coins else 0
 		data.Inventory = if type(data.Inventory) == "table" then data.Inventory else {}
+		data.PurchaseIds = if type(data.PurchaseIds) == "table" then data.PurchaseIds else {}
 	end,
 }
 
@@ -66,40 +89,14 @@ function DataSchema.Migrate(data: any)
 end
 
 function DataSchema.Validate(data: any): (boolean, string?)
-	if type(data) ~= "table" then
-		return false, "data must be a table"
-	end
+	return Schema.check(validateData, data)
+end
 
-	for key in data do
-		if type(key) ~= "string" or not ALLOWED_KEYS[key] then
-			return false, `unexpected data field: {tostring(key)}`
-		end
-	end
-
-	if data.SchemaVersion ~= CURRENT_VERSION then
-		return false, `expected SchemaVersion {CURRENT_VERSION}`
-	end
-	if type(data.Coins) ~= "number" or data.Coins ~= data.Coins or data.Coins < 0 or data.Coins == math.huge then
-		return false, "Coins must be a finite non-negative number"
-	end
-	if type(data.Inventory) ~= "table" then
-		return false, "Inventory must be an array"
-	end
-
-	local inventoryEntries = 0
-	for index, itemId in data.Inventory do
-		if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or type(itemId) ~= "string" then
-			return false, "Inventory must contain only string item IDs in an array"
-		end
-		inventoryEntries += 1
-	end
-	if inventoryEntries ~= #data.Inventory then
-		return false, "Inventory cannot contain gaps"
-	end
-
-	return true, nil
+for version = 1, CURRENT_VERSION do
+	assert(migrations[version] ~= nil, `Missing data migration for version {version}`)
 end
 
 table.freeze(Template.Inventory)
+table.freeze(Template.PurchaseIds)
 table.freeze(Template)
 return table.freeze(DataSchema)
