@@ -23,25 +23,62 @@ The template ships with:
 
 ### Adding or changing a field
 
-1. Add the field to `PlayerData`, `Template`, and `validateData`.
-2. Increase `CURRENT_VERSION`.
-3. Add `migrations[CURRENT_VERSION]`, which receives older data and fills the new field in place.
-4. Add a spec in `src/Tests/DataSchema.spec.luau` that migrates old data and validates the result.
+Every change to the saved data follows the same four steps. Example: adding a `Level` field that starts at 1.
+
+**1. Declare the field** in the type, the defaults, and the validator:
 
 ```luau
-local CURRENT_VERSION = 2
+export type PlayerData = {
+	SchemaVersion: number,
+	Coins: number,
+	Inventory: { string },
+	PurchaseIds: { string },
+	Level: number, -- new
+}
 
--- PlayerData: Level: number
--- Template:   Level = 1
--- validateData: Level = Schema.integer(1, 100)
+local Template: PlayerData = {
+	SchemaVersion = CURRENT_VERSION,
+	Coins = 0,
+	Inventory = {},
+	PurchaseIds = {},
+	Level = 1, -- new
+}
 
-local migrations = {
-	[1] = function(data) --[[ unchanged ]] end,
+local validateData = Schema.object({
+	-- ...existing fields...
+	Level = Schema.integer(1, 100), -- new
+})
+```
+
+**2. Bump the version:** `local CURRENT_VERSION = 2`.
+
+**3. Add a migration** for the new version. It receives data saved by version 1 and upgrades it in place. Leave the existing migrations untouched:
+
+```luau
+local migrations: { [number]: (data: any) -> () } = {
+	[1] = function(data: any)
+		-- shipped code, unchanged
+	end,
 	[2] = function(data: any)
 		data.Level = 1
 	end,
 }
 ```
+
+**4. Test it** in `src/Tests/DataSchema.spec.luau`: migrate a version-1 table and check that it validates.
+
+```luau
+it("migrates version 1 data to version 2", function()
+	local saved = { SchemaVersion = 1, Coins = 5, Inventory = {}, PurchaseIds = {} }
+
+	DataSchema.Migrate(saved)
+
+	expect(saved.Level).to.equal(1)
+	expect((DataSchema.Validate(saved))).to.equal(true)
+end)
+```
+
+Why a migration even though ProfileStore's `Reconcile` fills missing keys from `Template`? Because migrations also handle what `Reconcile` cannot (renaming a field, converting a value, splitting one field into two), they are tested, and the version number makes it impossible for an old server to load data it does not understand.
 
 When a profile loads, `DataService` migrates it, reconciles missing keys from `Template`, and validates it. A profile that fails is not used: the session ends and the player is kicked with a retry message. A profile saved by a newer server version is rejected the same way, so an older server never overwrites newer data.
 

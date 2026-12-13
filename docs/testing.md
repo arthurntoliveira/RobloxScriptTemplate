@@ -88,6 +88,17 @@ rojo build test.project.json -o test.rbxl
 
 TestEZ needs the Roblox engine, so specs run locally through `RunTests.ps1`, not in CI. Run it before opening a pull request.
 
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Roblox Studio did not create the TestEZ output file` | Another headless test run was active at the same time. Run one `RunTests.ps1` at a time. |
+| `Roblox Studio did not finish within N seconds` | Studio was slow to start (often right after a Studio update). Run it again, or raise `-TimeoutSeconds`. |
+| `wally.lock changed during installation` | `wally.toml` changed without updating the lockfile. Review the diff and commit `wally.lock`. |
+| A spec passes alone but its later assertions never run | The spec yields; the command-line runner stops at the first yield. Remove `task.wait` and other yielding calls from specs. |
+| `wally-package-types` fails with `os error 4551` | Windows Smart App Control blocked the tool. Only local package types are affected; CI still checks them. |
+| Luau LSP reports `Unknown type 'Signal.Signal'` locally | Package types were not generated. Run `wally-package-types --sourcemap sourcemap.json Packages/` after every `wally install`. |
+
 ## Updating tools and packages
 
 - Tools: `rokit add <owner/tool>@<version>` or edit `rokit.toml`, then `rokit install`. Add new tools to the `rokit trust` step in CI.

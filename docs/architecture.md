@@ -8,6 +8,45 @@
 - **Everything is cleaned up.** Every connection, thread, instance, and session acquired by a module is released in its `Destroy`.
 - **Strict Luau everywhere.** Every `.luau` file starts with `--!strict`, and CI type-checks all production code.
 
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+    subgraph Client
+        UI[React UI and hooks] --> NC[NetworkClient]
+        DC[DataController] --> UI
+    end
+    subgraph Shared
+        DEF[Definitions + Schema]
+        DS[DataSchema]
+        RULES[Pure rule modules]
+    end
+    subgraph Server
+        NS[NetworkService] --> SVC[Your services]
+        SVC --> DATA[DataService]
+        DATA --> PS[(ProfileStore)]
+        DATA --> REP[DataReplicationService]
+        PUR[PurchaseService] --> DATA
+    end
+    NC -- request --> NS
+    REP -- PlayerData --> DC
+    DEF -.validates.-> NC
+    DEF -.validates.-> NS
+    DS -.validates.-> DATA
+    RULES -.used by.-> SVC
+    RULES -.used by.-> UI
+```
+
+A typical action flows left to right and back:
+
+1. The UI calls `NetworkClient.FireServer` with a typed payload.
+2. `NetworkService` checks the rate limit and the payload schema, then calls the handler your service registered with `Bind`.
+3. Your service checks game rules and changes data with `DataService:Update`.
+4. `DataService` validates and commits the change, then fires `Changed`.
+5. `DataReplicationService` sends the new data to that player, `DataController` stores it, and components using `usePlayerData` re-render.
+
+The [tutorial](tutorial.md) walks through this flow with real code.
+
 ## DataModel mapping
 
 | Source | DataModel | Realm |

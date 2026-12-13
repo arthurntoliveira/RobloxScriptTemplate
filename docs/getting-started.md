@@ -1,5 +1,22 @@
 # Getting started
 
+## Key concepts
+
+If you are new to this kind of architecture, these are the ideas the rest of the documentation builds on:
+
+| Concept | Meaning in this template |
+| --- | --- |
+| Server authority | The server decides every outcome that matters. Clients only ask. |
+| Remote | A `RemoteEvent` used to send messages between client and server. All remotes are declared in `Definitions.luau`. |
+| Payload | The single table sent through a remote. Its shape is checked by a `Schema` validator. |
+| Rate limit | A cap on how often one player can send a request, so spamming a remote does nothing. |
+| Lifecycle module | A service (server) or controller (client) with `Init`, `Start`, and `Destroy`, started by `Bootstrap`. |
+| Profile | One player's saved data, managed by ProfileStore and owned by `DataService`. |
+| Snapshot | A copy of a player's data. Reading a snapshot never changes saved data. |
+| Draft | The copy you change inside `DataService:Update`. It is saved only if it passes validation. |
+| Migration | A function that upgrades data saved by an older version of the game. |
+| Mock store | An in-memory data store used in Studio so tests never touch real data. |
+
 ## Requirements
 
 - [Git](https://git-scm.com/)

@@ -16,7 +16,7 @@ Put input handling, camera logic, effects, and other presentation concerns in th
 
 ## React UI
 
-`UIController` creates one `ScreenGui` named `GameUI` (`IgnoreGuiInset = true`, `ResetOnSpawn = false`) and mounts a React root rendering `src/Client/UI/App.luau`. Compose screens under `src/Client/UI` and render them from `App`:
+`UIController` creates one `ScreenGui` named `GameUI` (`IgnoreGuiInset = true`, `ResetOnSpawn = false`) and mounts a React root rendering `src/Client/UI/App.luau`. Compose screens under `src/Client/UI` and render them from `App`. For example, with a `Hud` component in `src/Client/UI/Screens/Hud.luau`:
 
 ```luau
 --!strict

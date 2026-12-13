@@ -61,9 +61,17 @@ types/                      # Roblox type definitions for Luau LSP
 
 ## Documentation
 
+New to the template? Read in this order:
+
+1. [Getting started](docs/getting-started.md): key concepts, setup, and creating a new game.
+2. [Tutorial: your first feature](docs/tutorial.md): build a daily reward end to end.
+3. [Architecture](docs/architecture.md): how the pieces fit together.
+4. The guides for the areas you are working on.
+
 | Guide | Contents |
 | --- | --- |
-| [Getting started](docs/getting-started.md) | Setup, creating a new game from the template, launch checklist |
+| [Getting started](docs/getting-started.md) | Key concepts, setup, creating a new game from the template, launch checklist |
+| [Tutorial](docs/tutorial.md) | A complete feature through every layer: data, rules, remote, service, UI, test |
 | [Architecture](docs/architecture.md) | Lifecycle, included services, design decisions, recommended engine APIs |
 | [Networking](docs/networking.md) | Remote definitions, `Schema` reference, server and client APIs |
 | [Player data](docs/player-data.md) | Data schema, migrations, `DataService`, replication, RTBF |
