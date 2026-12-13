@@ -91,4 +91,5 @@ Write-Host '  1. Review GameConfig, DataSchema, Definitions, Products, and GameP
 Write-Host '  2. Remove the Ping example (PingService, PingController, Ping/Pong definitions).'
 Write-Host '  3. In Creator Hub, register the RTBF key template "<KeyPrefix>{UserId}" for the player data stores.'
 Write-Host '  4. Run: rokit install; wally install; .\scripts\RunTests.ps1'
+Write-Host 'See docs/getting-started.md for the full guide and launch checklist.'
 
