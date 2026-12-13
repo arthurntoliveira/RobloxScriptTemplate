@@ -1,16 +1,24 @@
 --!strict
 
-export type Direction = "ClientToServer" | "ServerToClient"
-export type RateLimit = {
-	Capacity: number,
-	RefillPerSecond: number,
-}
-export type RemoteDefinition = {
-	Direction: Direction,
-	Validate: (payload: any) -> (boolean, string?),
-	RateLimit: RateLimit?,
-}
+-- Single source of truth for every remote in the game.
+--
+-- Each remote carries exactly one payload object. Declare:
+--   Direction    who sends it: "ClientToServer" or "ServerToClient".
+--   Validate     a Schema validator for the payload. Clients are untrusted: bound
+--                every number, string, and array.
+--   RateLimit    required for ClientToServer: token bucket per player and remote.
+--   Reliability  optional, "Reliable" by default. "Unreliable" uses an
+--                UnreliableRemoteEvent: may drop or reorder, payload under ~900 bytes.
+--                Use it only for frequent, replaceable updates (positions, aim).
 
+local Contract = require(script.Parent.Contract)
+local DataSchema = require(script.Parent.Parent.Data.DataSchema)
+local Schema = require(script.Parent.Parent.Validation.Schema)
+
+export type RemoteDefinition = Contract.RemoteDefinition
+export type RateLimit = Contract.RateLimit
+
+-- Payload types. Keep them next to their definitions.
 export type PingRequest = {
 	ClientTimestamp: number,
 }
@@ -20,23 +28,19 @@ export type PongResponse = {
 	ServerTimestamp: number,
 }
 
-local function isFiniteNumber(value: any): boolean
-	return type(value) == "number" and value == value and value > -math.huge and value < math.huge
-end
-
-local function hasOnlyKeys(value: { [any]: any }, allowed: { [string]: boolean }): boolean
-	for key in value do
-		if type(key) ~= "string" or not allowed[key] then
-			return false
-		end
-	end
-	return true
-end
-
-local PING_KEYS = table.freeze({ ClientTimestamp = true })
-local PONG_KEYS = table.freeze({ ClientTimestamp = true, ServerTimestamp = true })
+export type PlayerDataPayload = {
+	Data: DataSchema.PlayerData,
+}
 
 local Definitions: { [string]: RemoteDefinition } = {
+	-- Replicates the owner's saved data. Used by DataReplicationService and DataController.
+	PlayerData = {
+		Direction = "ServerToClient",
+		Validate = Schema.object({
+			Data = DataSchema.Validate,
+		}),
+	},
+
 	-- Removable example proving both network directions.
 	Ping = {
 		Direction = "ClientToServer",
@@ -44,34 +48,18 @@ local Definitions: { [string]: RemoteDefinition } = {
 			Capacity = 3,
 			RefillPerSecond = 0.5,
 		},
-		Validate = function(payload: any): (boolean, string?)
-			if type(payload) ~= "table" or not hasOnlyKeys(payload, PING_KEYS) then
-				return false, "payload must contain only ClientTimestamp"
-			end
-			if not isFiniteNumber(payload.ClientTimestamp) then
-				return false, "ClientTimestamp must be a finite number"
-			end
-			return true, nil
-		end,
+		Validate = Schema.object({
+			ClientTimestamp = Schema.number(),
+		}),
 	},
 	Pong = {
 		Direction = "ServerToClient",
-		Validate = function(payload: any): (boolean, string?)
-			if type(payload) ~= "table" or not hasOnlyKeys(payload, PONG_KEYS) then
-				return false, "payload must contain only ClientTimestamp and ServerTimestamp"
-			end
-			if not isFiniteNumber(payload.ClientTimestamp) or not isFiniteNumber(payload.ServerTimestamp) then
-				return false, "timestamps must be finite numbers"
-			end
-			return true, nil
-		end,
+		Validate = Schema.object({
+			ClientTimestamp = Schema.number(),
+			ServerTimestamp = Schema.number(),
+		}),
 	},
 }
 
-for _, definition in Definitions do
-	if definition.RateLimit ~= nil then
-		table.freeze(definition.RateLimit)
-	end
-	table.freeze(definition)
-end
-return table.freeze(Definitions)
+-- Fails at require time, on both server and client, if a definition is incomplete.
+return Contract.Finalize(Definitions)

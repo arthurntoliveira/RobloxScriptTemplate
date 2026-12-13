@@ -1,5 +1,8 @@
 --!strict
 
+-- Owns every ProfileStore session. Other code reads snapshots and writes through
+-- Update, which validates a draft before committing it.
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,42 +13,62 @@ local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore) ::
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Logger = require(ReplicatedStorage.Shared.Runtime.Logger)
-local DataSchema = require(script.Parent.Parent.Data.DataSchema)
+local DataSchema = require(ReplicatedStorage.Shared.Data.DataSchema)
+local PurchaseHistory = require(script.Parent.Parent.Data.PurchaseHistory)
 
 type PlayerData = DataSchema.PlayerData
 type Profile = ProfileStoreTypes.Profile<PlayerData>
 type Store = ProfileStoreTypes.Store<PlayerData>
+type Connection = { Disconnect: (self: any) -> () }
+
+-- Seconds between save retries while confirming a developer product purchase.
+local PURCHASE_SAVE_RETRY_SECONDS = 10
 
 local log = Logger.new("DataService")
 local profiles: { [Player]: Profile } = {}
-local connections: { any } = {}
+local loading: { [Player]: boolean } = {}
+local connections: { Connection } = {}
 local store: Store? = nil
 local destroyed = false
 
 local DataService = {
 	Name = "DataService",
 	Order = 20,
-	Loaded = Signal.new(),
-	Released = Signal.new(),
+	-- (player, snapshot) after a profile is loaded, migrated, and validated.
+	Loaded = Signal.new() :: Signal.Signal<Player, PlayerData>,
+	-- (player, snapshot) after every successful Update.
+	Changed = Signal.new() :: Signal.Signal<Player, PlayerData>,
+	-- (player) after the session ends; the data is no longer writable.
+	Released = Signal.new() :: Signal.Signal<Player>,
 }
+
+-- Snapshots handed to signal listeners are shared, so make them read-only.
+local function freezeDeep(value: any): any
+	if type(value) == "table" and not table.isfrozen(value) then
+		for _, child in value do
+			freezeDeep(child)
+		end
+		table.freeze(value)
+	end
+	return value
+end
+
+local function sharedSnapshot(profile: Profile): PlayerData
+	return freezeDeep(DataSchema.Clone(profile.Data))
+end
 
 local function getStore(): Store
 	assert(store ~= nil, "DataService store has not been initialized")
 	return store
 end
 
-local function getStoreName(): string
-	local environment = if table.find(GameConfig.DataStore.ProductionPlaceIds, game.PlaceId) ~= nil
-		then "Production"
-		else "Development"
-	return `{GameConfig.DataStore.Name}_{environment}`
+local function isProductionPlace(): boolean
+	return table.find(GameConfig.DataStore.ProductionPlaceIds, game.PlaceId) ~= nil
 end
 
-local function disconnectAll()
-	for _, connection in connections do
-		connection:Disconnect()
-	end
-	table.clear(connections)
+local function getStoreName(): string
+	local environment = if isProductionPlace() then "Production" else "Development"
+	return `{GameConfig.DataStore.Name}_{environment}`
 end
 
 local function kickIfPresent(player: Player, reason: string)
@@ -54,18 +77,33 @@ local function kickIfPresent(player: Player, reason: string)
 	end
 end
 
+local function getActiveProfile(player: Player): Profile?
+	local profile = profiles[player]
+	if profile == nil or not profile:IsActive() then
+		return nil
+	end
+	return profile
+end
+
 local function loadPlayer(player: Player)
+	if loading[player] or profiles[player] ~= nil then
+		return
+	end
+	loading[player] = true
+
 	local profile = getStore():StartSessionAsync(`{GameConfig.DataStore.KeyPrefix}{player.UserId}`, {
 		Cancel = function()
 			return destroyed or not player:IsDescendantOf(Players)
 		end,
 	})
+	loading[player] = nil
 
 	if profile == nil then
 		kickIfPresent(player, "Your data could not be loaded. Please try again.")
 		return
 	end
 
+	-- Associates the key with the user for GDPR/RTBF requests.
 	profile:AddUserId(player.UserId)
 
 	local migrated, migrationError = xpcall(function()
@@ -75,7 +113,7 @@ local function loadPlayer(player: Player)
 	local valid, validationError = DataSchema.Validate(profile.Data)
 
 	if not migrated or not valid then
-		log:Warn(`Rejected data for user {player.UserId}`, migrationError or validationError)
+		log:Error(`Rejected data for user {player.UserId}: {migrationError or validationError}`)
 		profile:EndSession()
 		kickIfPresent(player, "Your data could not be validated. Please try again.")
 		return
@@ -88,13 +126,15 @@ local function loadPlayer(player: Player)
 
 	profiles[player] = profile
 	profile.OnSessionEnd:Connect(function()
+		-- removePlayer clears the entry first, so a match here means the session was
+		-- ended elsewhere (for example the player joined another server).
 		if profiles[player] == profile then
 			profiles[player] = nil
 			DataService.Released:Fire(player)
+			kickIfPresent(player, "Your data session ended. Please rejoin.")
 		end
-		kickIfPresent(player, "Your data session ended. Please rejoin.")
 	end)
-	DataService.Loaded:Fire(player, DataSchema.Clone(profile.Data))
+	DataService.Loaded:Fire(player, sharedSnapshot(profile))
 end
 
 local function removePlayer(player: Player)
@@ -108,7 +148,17 @@ end
 
 function DataService:Init()
 	local liveStore = ProfileStore.New(getStoreName(), DataSchema.Template)
-	store = if RunService:IsStudio() and GameConfig.DataStore.UseMockInStudio then liveStore.Mock else liveStore
+	local useMock = RunService:IsStudio() and GameConfig.DataStore.UseMockInStudio
+	store = if useMock then liveStore.Mock else liveStore
+
+	if useMock then
+		log:Info("Using the in-memory mock store; Studio sessions are not saved")
+	elseif not RunService:IsStudio() and #GameConfig.DataStore.ProductionPlaceIds == 0 then
+		log:Warn(
+			"GameConfig.DataStore.ProductionPlaceIds is empty: this server saves to the Development store."
+				.. " Add your live place IDs before launch."
+		)
+	end
 
 	table.insert(
 		connections,
@@ -143,21 +193,48 @@ function DataService:Start()
 end
 
 function DataService:IsLoaded(player: Player): boolean
-	local profile = profiles[player]
-	return profile ~= nil and profile:IsActive()
+	return getActiveProfile(player) ~= nil
 end
 
+-- Returns an independent, mutable copy of the player's data, or nil if not loaded.
 function DataService:GetSnapshot(player: Player): PlayerData?
-	local profile = profiles[player]
-	if profile == nil or not profile:IsActive() then
+	local profile = getActiveProfile(player)
+	if profile == nil then
 		return nil
 	end
 	return DataSchema.Clone(profile.Data)
 end
 
+-- Calls callback for every player whose data is loaded now and in the future.
+-- The snapshot is read-only. Disconnect the returned connection to stop.
+function DataService:ObserveLoaded(callback: (player: Player, snapshot: PlayerData) -> ()): Connection
+	local connection = DataService.Loaded:Connect(callback)
+	for player, profile in profiles do
+		if profile:IsActive() then
+			task.spawn(callback, player, sharedSnapshot(profile))
+		end
+	end
+	return connection
+end
+
+-- Yields until the player's data is loaded. Returns false if the player left,
+-- the service shut down, or the timeout elapsed.
+function DataService:WaitForLoadedAsync(player: Player, timeoutSeconds: number?): boolean
+	local deadline = os.clock() + (timeoutSeconds or math.huge)
+	while not destroyed and player:IsDescendantOf(Players) and os.clock() < deadline do
+		if self:IsLoaded(player) then
+			return true
+		end
+		task.wait(0.25)
+	end
+	return self:IsLoaded(player)
+end
+
+-- Applies mutate to an isolated draft and commits it only if the result is valid.
+-- mutate must not yield. Returns false and a reason when nothing was committed.
 function DataService:Update(player: Player, mutate: (data: PlayerData) -> ()): (boolean, string?)
-	local profile = profiles[player]
-	if profile == nil or not profile:IsActive() then
+	local profile = getActiveProfile(player)
+	if profile == nil then
 		return false, "profile is not active"
 	end
 
@@ -185,13 +262,66 @@ function DataService:Update(player: Player, mutate: (data: PlayerData) -> ()): (
 
 	-- Commit a second clone so the mutation callback cannot retain a live reference.
 	profile.Data = DataSchema.Clone(draft)
+	DataService.Changed:Fire(player, sharedSnapshot(profile))
 
 	return true, nil
 end
 
+-- Grants a developer product exactly once and reports PurchaseGranted only after
+-- the grant is saved to the DataStore. Call it from MarketplaceService.ProcessReceipt.
+-- grant mutates the data draft and must not yield.
+function DataService:ProcessPurchaseAsync(
+	player: Player,
+	purchaseId: string,
+	grant: (data: PlayerData) -> ()
+): Enum.ProductPurchaseDecision
+	local profile = getActiveProfile(player)
+	if profile == nil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	if not PurchaseHistory.Has(profile.Data.PurchaseIds, purchaseId) then
+		local ok, reason = self:Update(player, function(data)
+			grant(data)
+			PurchaseHistory.Record(data.PurchaseIds, purchaseId, GameConfig.DataStore.PurchaseHistorySize)
+		end)
+		if not ok then
+			log:Error(`Could not grant purchase {purchaseId} to user {player.UserId}: {reason}`)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+	end
+
+	local function isSaved(): boolean
+		return PurchaseHistory.Has(profile.LastSavedData.PurchaseIds, purchaseId)
+	end
+
+	-- Roblox retries unacknowledged receipts, so only acknowledge saved grants.
+	while profile:IsActive() do
+		if isSaved() then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		local lastSavedData = profile.LastSavedData
+		profile:Save()
+		if profile.LastSavedData == lastSavedData then
+			profile.OnAfterSave:Wait()
+		end
+		if isSaved() then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		if profile:IsActive() then
+			task.wait(PURCHASE_SAVE_RETRY_SECONDS)
+		end
+	end
+
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
 function DataService:Destroy()
 	destroyed = true
-	disconnectAll()
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
 
 	local loadedPlayers: { Player } = {}
 	for player in profiles do
@@ -202,6 +332,7 @@ function DataService:Destroy()
 	end
 
 	DataService.Loaded:Destroy()
+	DataService.Changed:Destroy()
 	DataService.Released:Destroy()
 end
 

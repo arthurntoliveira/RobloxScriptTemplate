@@ -11,8 +11,12 @@ param(
     [ValidatePattern('^[A-Za-z][A-Za-z0-9_]*$')]
     [string]$DataStoreName = 'PlayerData',
 
-    [ValidateScript({ ($_ | Where-Object { $_ -le 0 }).Count -eq 0 })]
-    [long[]]$ProductionPlaceIds = @()
+    # Required on purpose: pass the live place IDs, or @() explicitly if the game is not
+    # published yet. Unlisted places save to the isolated Development store.
+    [Parameter(Mandatory = $true)]
+    [AllowEmptyCollection()]
+    [ValidateScript({ @($_ | Where-Object { $_ -le 0 }).Count -eq 0 })]
+    [long[]]$ProductionPlaceIds
 )
 
 Set-StrictMode -Version Latest
@@ -79,5 +83,13 @@ Write-ProjectFile 'wally.toml' $wallyManifest
 Write-ProjectFile 'wally.lock' $wallyLock
 
 Write-Host "Project initialized as $ProjectName."
-Write-Host 'Review GameConfig, DataSchema, and Definitions before implementing gameplay.'
-Write-Host 'Run: rokit install; wally install; rojo build default.project.json -o build.rbxl'
+if ($ProductionPlaceIds.Count -eq 0) {
+    Write-Warning 'No production place IDs were given: every live server will use the Development store. Add them to GameConfig.DataStore.ProductionPlaceIds before launch.'
+}
+Write-Host 'Next steps:'
+Write-Host '  1. Review GameConfig, DataSchema, Definitions, Products, and GamePasses.'
+Write-Host '  2. Remove the Ping example (PingService, PingController, Ping/Pong definitions).'
+Write-Host '  3. In Creator Hub, register the RTBF key template "<KeyPrefix>{UserId}" for the player data stores.'
+Write-Host '  4. Run: rokit install; wally install; .\scripts\RunTests.ps1'
+Write-Host 'See docs/getting-started.md for the full guide and launch checklist.'
+

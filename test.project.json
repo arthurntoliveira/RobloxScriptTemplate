@@ -22,6 +22,9 @@
         "Data": {
           "$path": "src/Server/Data"
         },
+        "Monetization": {
+          "$path": "src/Server/Monetization"
+        },
         "Network": {
           "$path": "src/Server/Network"
         },
