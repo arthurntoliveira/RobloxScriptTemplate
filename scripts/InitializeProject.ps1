@@ -4,7 +4,13 @@ param(
     [ValidatePattern('^[A-Z][A-Za-z0-9]*$')]
     [string]$ProjectName,
 
+    # Display name of your studio or team, for example "Dungeon Forge" or "DungeonForge".
+    # Saved to GameConfig.StudioName and used as the Wally scope ("dungeon-forge").
     [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[A-Za-z0-9]([A-Za-z0-9 .-]{0,48}[A-Za-z0-9.])?$')]
+    [string]$StudioName,
+
+    # Optional. Defaults to "<studio-scope>/<project-name>", for example "dungeon-forge/dungeon-heroes".
     [ValidatePattern('^[a-z0-9-]+/[a-z0-9-]+$')]
     [string]$PackageName,
 
@@ -57,6 +63,24 @@ function Replace-Required {
     return [regex]::Replace($Content, $Pattern, $Replacement, 1)
 }
 
+# "DungeonForge", "No Brains Productions" or "dungeon.forge" become "dungeon-forge", "no-brains-productions" and "dungeon-forge".
+function ConvertTo-KebabCase {
+    param([string]$Value)
+
+    $words = [regex]::Replace($Value, '(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])', '-')
+    $kebab = [regex]::Replace($words.ToLowerInvariant(), '[^a-z0-9]+', '-').Trim('-')
+    if ($kebab.Length -eq 0) {
+        throw "Could not derive a Wally name from '$Value'."
+    }
+
+    return $kebab
+}
+
+$studioScope = ConvertTo-KebabCase $StudioName
+if (-not $PackageName) {
+    $PackageName = "$studioScope/$(ConvertTo-KebabCase $ProjectName)"
+}
+
 $defaultProject = Read-ProjectFile 'default.project.json'
 $defaultProject = Replace-Required $defaultProject '(?m)^  "name": "[^"]+",' "  `"name`": `"$ProjectName`"," 'default.project.json'
 
@@ -65,6 +89,7 @@ $testProject = Replace-Required $testProject '(?m)^  "name": "[^"]+",' "  `"name
 
 $gameConfig = Read-ProjectFile 'src/Shared/Config/GameConfig.luau'
 $gameConfig = Replace-Required $gameConfig 'ProjectName = "[^"]+"' "ProjectName = `"$ProjectName`"" 'GameConfig.ProjectName'
+$gameConfig = Replace-Required $gameConfig 'StudioName = "[^"]+"' "StudioName = `"$StudioName`"" 'GameConfig.StudioName'
 $gameConfig = Replace-Required $gameConfig '(?m)^\t\tName = "[^"]+"' "`t`tName = `"$DataStoreName`"" 'GameConfig.DataStore.Name'
 $placeIdList = ($ProductionPlaceIds | ForEach-Object { $_.ToString() }) -join ', '
 $formattedPlaceIds = if ($placeIdList.Length -eq 0) { '{}' } else { "{ $placeIdList }" }
@@ -82,7 +107,7 @@ Write-ProjectFile 'src/Shared/Config/GameConfig.luau' $gameConfig
 Write-ProjectFile 'wally.toml' $wallyManifest
 Write-ProjectFile 'wally.lock' $wallyLock
 
-Write-Host "Project initialized as $ProjectName."
+Write-Host "Project initialized as $ProjectName by $StudioName (Wally package $PackageName)."
 if ($ProductionPlaceIds.Count -eq 0) {
     Write-Warning 'No production place IDs were given: every live server will use the Development store. Add them to GameConfig.DataStore.ProductionPlaceIds before launch.'
 }

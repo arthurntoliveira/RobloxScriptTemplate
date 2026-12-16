@@ -122,7 +122,7 @@ Shared runtime (`src/Shared`):
 
 | Module | Responsibility |
 | --- | --- |
-| `Config/GameConfig` | Project name, network folder name, logging, data store settings |
+| `Config/GameConfig` | Project and studio names, network folder name, logging, data store settings |
 | `Runtime/Bootstrap` | Lifecycle runner |
 | `Runtime/Logger` | Leveled logging with `[Project][Realm][Scope]` prefixes |
 | `Validation/Schema` | Runtime validators |

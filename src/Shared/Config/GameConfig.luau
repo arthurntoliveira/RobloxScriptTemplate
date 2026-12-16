@@ -4,6 +4,8 @@ export type LogLevel = "Debug" | "Info" | "Warn" | "Error"
 
 local GameConfig = {
 	ProjectName = "RobloxGameTemplate",
+	-- Your studio or team name; scripts/InitializeProject.ps1 sets it. Use it for credits or UI.
+	StudioName = "No Brains Productions",
 	NetworkFolderName = "Remotes",
 
 	Logging = {

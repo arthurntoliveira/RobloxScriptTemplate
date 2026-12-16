@@ -57,16 +57,24 @@ Studio always uses the ProfileStore mock store by default (`GameConfig.DataStore
 ## Creating a new game
 
 1. Create a new repository from this template and clone it.
-2. Run the initializer once. Use PascalCase for the project name and a lowercase Wally identifier:
+2. Run the initializer once. Use PascalCase for the project name and your own studio or team name:
 
    ```powershell
    .\scripts\InitializeProject.ps1 `
      -ProjectName "DungeonHeroes" `
-     -PackageName "studio-name/dungeon-heroes" `
+     -StudioName "Dungeon Forge" `
      -ProductionPlaceIds 1234567890, 9876543210
    ```
 
-   `-ProductionPlaceIds` is required. If the game is not published yet, pass `-ProductionPlaceIds @()` explicitly and add the IDs to `GameConfig.DataStore.ProductionPlaceIds` before launch. Optional: `-DataStoreName` (default `PlayerData`).
+   | Parameter | Required | Example | Where it goes |
+   | --- | --- | --- | --- |
+   | `-ProjectName` | Yes | `DungeonHeroes` | Both Rojo projects and `GameConfig.ProjectName` (log prefix) |
+   | `-StudioName` | Yes | `Dungeon Forge` | `GameConfig.StudioName`, and the Wally scope `dungeon-forge` |
+   | `-ProductionPlaceIds` | Yes | `1234567890, 9876543210` | `GameConfig.DataStore.ProductionPlaceIds` |
+   | `-PackageName` | No | `dungeon-forge/dungeon-heroes` | `wally.toml` and `wally.lock`; defaults to `<studio>/<project>` in kebab-case |
+   | `-DataStoreName` | No | `PlayerData` (default) | `GameConfig.DataStore.Name` |
+
+   The studio name may contain letters, digits, spaces, dots, and hyphens (up to 50 characters). If the game is not published yet, pass `-ProductionPlaceIds @()` explicitly and add the IDs to `GameConfig.DataStore.ProductionPlaceIds` before launch.
 
    The script checks every replacement before writing anything, then updates both Rojo projects, `GameConfig`, `wally.toml`, and the root package in `wally.lock`.
 
